@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CSM
+  MANAGER
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  RENEWED
+}
+
+enum OpportunityStatus {
+  OPEN
+  IN_PROGRESS
+  RENEWED
+  LOST
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(CSM)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customers   Customer[]
+  auditLogs   AuditLog[]
+  followUpNotes FollowUpNote[]
+
+  @@map("users")
+}
+
+model Customer {
+  id           String   @id @default(uuid())
+  name         String
+  industry     String?
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  
+  csmId        String?
+  csm          User?    @relation(fields: [csmId], references: [id])
+
+  lowUsage     Boolean  @default(false)
+  paymentDelay Boolean  @default(false)
+  complaint    Boolean  @default(false)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  contracts Contract[]
+  renewalOpportunities RenewalOpportunity[]
+
+  @@map("customers")
+}
+
+model Contract {
+  id           String   @id @default(uuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+  
+  contractNumber String  @unique
+  startDate    DateTime
+  endDate      DateTime
+  value        Decimal  @db.Decimal(12, 2)
+  status       ContractStatus @default(ACTIVE)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  renewalOpportunities RenewalOpportunity[]
+
+  @@map("contracts")
+}
+
+model RenewalOpportunity {
+  id           String   @id @default(uuid())
+  contractId   String
+  contract     Contract @relation(fields: [contractId], references: [id])
+  
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+
+  status       OpportunityStatus @default(OPEN)
+  scanWindow   Int
+  scanDate     DateTime
+  uniqueKey    String   @unique
+
+  estimatedValue Decimal @db.Decimal(12, 2)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  followUpNotes FollowUpNote[]
+
+  @@unique([contractId, scanWindow])
+  @@map("renewal_opportunities")
+}
+
+model FollowUpNote {
+  id           String   @id @default(uuid())
+  opportunityId String
+  opportunity  RenewalOpportunity @relation(fields: [opportunityId], references: [id])
+
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+
+  content      String
+  createdAt    DateTime @default(now())
+
+  @@map("follow_up_notes")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id])
+
+  action       String
+  resourceType String
+  resourceId   String?
+  details      String?  @db.Text
+
+  createdAt    DateTime @default(now())
+
+  @@map("audit_logs")
+}

@@ -1,0 +1,15 @@
+.git
+node_modules
+dist
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.local
+.DS_Store
+docker-compose.yml
+docker-run-screenshot.png
+docker-api-smoke.txt
+npm-debug.log
+yarn-error.log
+logs
